@@ -1,1 +1,94 @@
+import math
 
+# ==============================================================================
+# PROYECTO FINAL: APLICACIÓN INTEGRAL DE MÉTODOS NUMÉRICOS
+# Área: Termodinámica / Transferencia de Calor (Enfriamiento de un cuerpo)
+# ==============================================================================
+
+# Datos experimentales
+t_datos = [0, 5, 10, 15, 20, 25, 30]
+T_datos = [90.0, 72.5, 59.4, 49.6, 42.3, 36.8, 32.7]
+T_amb = 22.0  # Temperatura ambiente en °C
+
+print("--- 1. TEMA 4: REGRESIÓN LINEAL (MODELADO DE DATOS) ---")
+# Linealización: ln(T - T_amb) = ln(T0 - T_amb) - k * t  -->  Y = a0 + a1 * X
+n = len(t_datos)
+X = t_datos
+Y = [math.log(T - T_amb) for T in T_datos]
+
+sum_x = sum(X)
+sum_y = sum(Y)
+sum_xy = sum(x * y for x, y in zip(X, Y))
+sum_x2 = sum(x ** 2 for x in X)
+
+a1 = (n * sum_xy - sum_x * sum_y) / (n * sum_x2 - sum_x ** 2)
+a0 = (sum_y - a1 * sum_x) / n
+
+k = -a1
+C = math.exp(a0)
+print(f"Constante de enfriamiento obtenida (k): {k:.5f} min^-1")
+print(f"Ecuación continua ajustada: T(t) = {T_amb} + {C:.2f} * e^(-{k:.5f}*t)\n")
+
+# Función del modelo continuo
+def T_modelo(t):
+    return T_amb + C * math.exp(-k * t)
+
+# Derivada analítica del modelo
+def dT_modelo(t):
+    return -k * C * math.exp(-k * t)
+
+
+print("--- 2. TEMA 2: NEWTON-RAPHSON (BÚSQUEDA DE RAÍCES) ---")
+# Objetivo: Encontrar el tiempo t donde T(t) = 30 °C  --> f(t) = T(t) - 30 = 0
+T_objetivo = 30.0
+t_actual = 25.0  # Valor inicial cercano
+tolerancia = 1e-6
+
+for iteracion in range(1, 20):
+    f_t = T_modelo(t_actual) - T_objetivo
+    df_t = dT_modelo(t_actual)
+    t_siguiente = t_actual - (f_t / df_t)
+    error_aprox = abs((t_siguiente - t_actual) / t_siguiente) * 100
+    t_actual = t_siguiente
+    if error_aprox < tolerancia:
+        break
+
+print(f"El líquido alcanzará los {T_objetivo}°C exactamente a los {t_actual:.4f} minutos.")
+print(f"Convergencia alcanzada en {iteracion} iteraciones (Error: {error_aprox:.2e}%)\n")
+
+
+print("--- 3. TEMA 5: DIFERENCIACIÓN E INTEGRACIÓN NUMÉRICA ---")
+# 3A. Diferenciación centrada en t = 15 min (índice 3, paso h = 5)
+h = 5.0
+tasa_enfriamiento = (T_datos[4] - T_datos[2]) / (2 * h)
+print(f"Velocidad de enfriamiento en t=15 min (Diferencia centrada): {tasa_enfriamiento:.4f} °C/min")
+
+# 3B. Integración por Regla de Simpson 1/3 para temperatura promedio (0 a 30 min)
+# Integral de T(t)dt desde 0 hasta 30, dividida entre (30 - 0)
+suma_impares = sum(T_datos[i] for i in range(1, n - 1, 2))
+suma_pares = sum(T_datos[i] for i in range(2, n - 2, 2))
+integral = (h / 3) * (T_datos[0] + 4 * suma_impares + 2 * suma_pares + T_datos[-1])
+temp_promedio = integral / (t_datos[-1] - t_datos[0])
+print(f"Temperatura promedio en los 30 min (Simpson 1/3): {temp_promedio:.2f} °C\n")
+
+
+print("--- 4. TEMA 6 Y TEMA 1: EDO (RUNGE-KUTTA 4) Y ANÁLISIS DE ERROR ---")
+# Resolvemos dT/dt = -k * (T - T_amb) desde t=0 hasta t=30 con paso h_rk = 5
+def edo_enfriamiento(t, T):
+    return -k * (T - T_amb)
+
+T_rk = T_datos[0]
+h_rk = 5.0
+for t in range(0, 30, 5):
+    k1 = edo_enfriamiento(t, T_rk)
+    k2 = edo_enfriamiento(t + 0.5 * h_rk, T_rk + 0.5 * k1 * h_rk)
+    k3 = edo_enfriamiento(t + 0.5 * h_rk, T_rk + 0.5 * k2 * h_rk)
+    k4 = edo_enfriamiento(t + h_rk, T_rk + k3 * h_rk)
+    T_rk = T_rk + (h_rk / 6.0) * (k1 + 2*k2 + 2*k3 + k4)
+
+T_exacta_30 = T_modelo(30)
+error_relativo = abs((T_exacta_30 - T_rk) / T_exacta_30) * 100
+
+print(f"Temperatura final (t=30) por Runge-Kutta 4to Orden: {T_rk:.6f} °C")
+print(f"Temperatura final (t=30) por Modelo Analítico:     {T_exacta_30:.6f} °C")
+print(f"Error relativo porcentual (Tema 1):                 {error_relativo:.6f} %")
